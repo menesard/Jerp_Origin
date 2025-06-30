@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Bildirimler{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Başlık -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="mb-0">
+                    <i class="fas fa-bell me-2"></i>Bildirimler
+                </h2>
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-outline-primary" id="markAllRead">
+                        <i class="fas fa-check-double me-1"></i>Tümünü Okundu İşaretle
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="refreshNotifications">
+                        <i class="fas fa-sync-alt me-1"></i>Yenile
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Okunmamış Bildirimler -->
+    {% if unread_notifications %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Okunmamış Bildirimler
+                        <span class="badge bg-danger ms-2">{{ unread_notifications|length }}</span>
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for notification in unread_notifications %}
+                        <div class="list-group-item notification-item" data-notification-id="{{ notification.id }}">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="flex-grow-1">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <span class="badge bg-primary me-2">{{ notification.notification_type|upper }}</span>
+                                        <small class="text-muted">{{ notification.created_at.strftime('%d-%m-%Y %H:%M:%S') }}</small>
+                                    </div>
+                                    <p class="mb-1">{{ notification.message }}</p>
+                                    <small class="text-muted">
+                                        <i class="fas fa-user me-1"></i>{{ notification.created_by.username if notification.created_by else 'Sistem' }}
+                                    </small>
+                                </div>
+                                <div class="ms-3">
+                                    <button class="btn btn-sm btn-outline-success mark-read-btn" 
+                                            data-notification-id="{{ notification.id }}"
+                                            title="Okundu İşaretle">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Okunmuş Bildirimler -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="fas fa-history me-2"></i>Okunmuş Bildirimler
+                        <span class="badge bg-secondary ms-2">{{ read_notifications|length }}</span>
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    {% if read_notifications %}
+                    <div class="list-group list-group-flush">
+                        {% for notification in read_notifications %}
+                        <div class="list-group-item notification-item read" data-notification-id="{{ notification.id }}">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="flex-grow-1">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <span class="badge bg-secondary me-2">{{ notification.notification_type|upper }}</span>
+                                        <small class="text-muted">{{ notification.created_at.strftime('%d-%m-%Y %H:%M:%S') }}</small>
+                                    </div>
+                                    <p class="mb-1 text-muted">{{ notification.message }}</p>
+                                    <small class="text-muted">
+                                        <i class="fas fa-user me-1"></i>{{ notification.created_by.username if notification.created_by else 'Sistem' }}
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">Henüz okunmuş bildirim bulunmuyor.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Bildirimi okundu işaretle
+    document.querySelectorAll('.mark-read-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const notificationId = this.getAttribute('data-notification-id');
+            markNotificationAsRead(notificationId);
+        });
+    });
+
+    // Tümünü okundu işaretle
+    document.getElementById('markAllRead').addEventListener('click', function() {
+        markAllNotificationsAsRead();
+    });
+
+    // Bildirimleri yenile
+    document.getElementById('refreshNotifications').addEventListener('click', function() {
+        location.reload();
+    });
+
+    // Bildirimi okundu işaretle fonksiyonu
+    function markNotificationAsRead(notificationId) {
+        fetch(`/api/notifications/${notificationId}/read`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Bildirimi listeden kaldır veya okundu olarak işaretle
+                const notificationItem = document.querySelector(`[data-notification-id="${notificationId}"]`);
+                if (notificationItem) {
+                    notificationItem.classList.add('read');
+                    notificationItem.classList.remove('unread');
+                    notificationItem.querySelector('.mark-read-btn').remove();
+                }
+                
+                // Okunmamış bildirim sayısını güncelle
+                updateNotificationCount();
+                
+                // Başarı mesajı göster
+                showAlert('Bildirim okundu olarak işaretlendi', 'success');
+            } else {
+                showAlert('Hata: ' + data.error, 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('Bir hata oluştu', 'danger');
+        });
+    }
+
+    // Tüm bildirimleri okundu işaretle fonksiyonu
+    function markAllNotificationsAsRead() {
+        fetch('/api/notifications/read-all', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Tüm okunmamış bildirimleri okundu olarak işaretle
+                document.querySelectorAll('.notification-item:not(.read)').forEach(item => {
+                    item.classList.add('read');
+                    item.classList.remove('unread');
+                    const markReadBtn = item.querySelector('.mark-read-btn');
+                    if (markReadBtn) markReadBtn.remove();
+                });
+                
+                // Okunmamış bildirim sayısını güncelle
+                updateNotificationCount();
+                
+                // Başarı mesajı göster
+                showAlert('Tüm bildirimler okundu olarak işaretlendi', 'success');
+            } else {
+                showAlert('Hata: ' + data.error, 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('Bir hata oluştu', 'danger');
+        });
+    }
+
+    // Bildirim sayısını güncelle
+    function updateNotificationCount() {
+        const unreadCount = document.querySelectorAll('.notification-item:not(.read)').length;
+        const unreadBadge = document.querySelector('.card-header .badge.bg-danger');
+        if (unreadBadge) {
+            unreadBadge.textContent = unreadCount;
+            if (unreadCount === 0) {
+                unreadBadge.style.display = 'none';
+            }
+        }
+    }
+
+    // Alert gösterme fonksiyonu
+    function showAlert(message, type) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        const container = document.querySelector('.container-fluid');
+        container.insertBefore(alertDiv, container.firstChild);
+        
+        // 3 saniye sonra otomatik kapat
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.remove();
+            }
+        }, 3000);
+    }
+});
+</script>
+
+<style>
+.notification-item {
+    transition: background-color 0.3s ease;
+}
+
+.notification-item:hover {
+    background-color: #f8f9fa;
+}
+
+.notification-item.read {
+    opacity: 0.7;
+}
+
+.notification-item.read p {
+    text-decoration: line-through;
+}
+
+.badge {
+    font-size: 0.75rem;
+}
+</style>
+{% endblock %} 
