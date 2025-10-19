@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, request, jsonify, g, current_app
 from flask_jwt_extended import JWTManager, jwt_required, create_access_token, get_jwt_identity
 from app.models.database import User, Fire, Region, Notification
 from app.models.system_manager import SystemManager
@@ -46,7 +46,7 @@ def api_login():
             'jwt_token',
             access_token,
             httponly=False,
-            secure=True,
+            secure=current_app.config['SESSION_COOKIE_SECURE'],
             samesite='Strict',
             path='/',
             max_age=3600  # 1 saat

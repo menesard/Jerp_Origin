@@ -5,7 +5,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from flask_login import LoginManager
 from app.utils.helpers import convert_utc_to_local
-from config import Config
+from config import Config, TestingConfig
 import logging
 from logging.handlers import RotatingFileHandler
 import sys
@@ -18,8 +18,13 @@ login_manager = LoginManager()
 login_manager.login_view = 'main.login'
 jwt = JWTManager()
 
+config = {
+    'development': Config,
+    'testing': TestingConfig,
+    'default': Config
+}
 
-def create_app(config_class=Config):
+def create_app(config_name='default'):
     app = Flask(__name__, instance_relative_config=True)
 
     # CORS ayarlarını güncelle
@@ -32,7 +37,7 @@ def create_app(config_class=Config):
         "max_age": 86400
     }})
     # Yapılandırma ayarlarını yükle
-    app.config.from_object(config_class)
+    app.config.from_object(config[config_name])
     app.config.from_pyfile('config.py', silent=True)  # Instance klasöründeki gizli config
 
     # Session ayarları
