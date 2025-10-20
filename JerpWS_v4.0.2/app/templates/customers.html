@@ -454,48 +454,45 @@ document.addEventListener('DOMContentLoaded', function() {
     if (searchInput) {
         searchInput.addEventListener('input', function() {
             const searchTerm = this.value.toLowerCase();
+            const activeView = document.querySelector('.customer-view:not(.d-none)');
 
-            // Tablo görünümünde filtrele
-            const tableRows = document.querySelectorAll('#customersTable tbody tr');
+            // "Sonuç yok" mesajını bul veya oluştur
+            let noResultsMessage = activeView.querySelector('.no-results-message');
+            if (!noResultsMessage) {
+                noResultsMessage = document.createElement('div');
+                noResultsMessage.className = 'text-center py-4 no-results-message';
+                const messageContainer = activeView.querySelector('.card-body.p-0') || activeView;
+                messageContainer.appendChild(noResultsMessage);
+            }
+            noResultsMessage.style.display = 'none'; // Varsayılan olarak gizle
+
+            const cards = activeView.querySelectorAll('.customer-card');
             let visibleCount = 0;
 
-            tableRows.forEach(row => {
-                if (row.cells.length > 1) { // Sonuç yok mesajı satırını atla
-                    const rowText = row.textContent.toLowerCase();
-                    const isVisible = rowText.includes(searchTerm);
-                    row.style.display = isVisible ? '' : 'none';
-
-                    if (isVisible) visibleCount++;
-                }
-            });
-
-            // Kart görünümünde filtrele
-            const customerCards = document.querySelectorAll('.customer-card');
-            customerCards.forEach(card => {
+            cards.forEach(card => {
                 const cardText = card.textContent.toLowerCase();
-                card.closest('.col-lg-3').style.display = cardText.includes(searchTerm) ? '' : 'none';
+                const isVisible = cardText.includes(searchTerm);
+
+                // Izgara görünümü için parent .col- div'ini, tablo için kartın kendisini gizle/göster
+                const container = card.closest('.col-lg-3') || card;
+                container.style.display = isVisible ? '' : 'none';
+
+                if (isVisible) {
+                    visibleCount++;
+                }
             });
 
             // Müşteri sayısını güncelle
             document.getElementById('customerCount').textContent = `${visibleCount} Müşteri`;
 
-            // Tüm sonuçlar gizliyse ve tablo görünümündeyse "Sonuç bulunamadı" mesajı göster
-            const noResultRow = document.querySelector('#tableView .no-results-row');
-
-            if (visibleCount === 0 && !noResultRow) {
-                const tbody = document.querySelector('#customersTable tbody');
-                const newRow = document.createElement('tr');
-                newRow.className = 'no-results-row';
-                newRow.innerHTML = `
-                    <td colspan="3" class="text-center py-4">
-                        <div class="alert alert-info mb-0">
-                            <i class="fas fa-info-circle me-2"></i>"${searchTerm}" için müşteri bulunamadı
-                        </div>
-                    </td>
+            // Arama sonucu yoksa mesajı göster
+            if (visibleCount === 0 && searchTerm) {
+                noResultsMessage.innerHTML = `
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle me-2"></i>"${searchTerm}" için müşteri bulunamadı
+                    </div>
                 `;
-                tbody.appendChild(newRow);
-            } else if (visibleCount > 0 && noResultRow) {
-                noResultRow.remove();
+                noResultsMessage.style.display = 'block';
             }
         });
     }
